@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "authUpdate": "tsx authUpdate.ts",
+    "authUpdate:dryRun": "tsx authUpdate.ts --dry-run",
     "reservedSupply": "tsx reservedSupply.ts",
     "issueSupply": "tsx issueSupply.ts",
     "typecheck": "tsc --noEmit"

@@ -7,26 +7,30 @@ import { queryAuthHead } from "./queryChainGraph.js";
 // note: when disabling 'fetchJsonFromUrl' uncomment the 3 lines above and comment out the line below
 let bcmrJsonString: undefined | string
 
-// Fill in these config variables
+// Fill in these config variables, or set them in the environment (TOKEN_ID, NETWORK, BCMR_URL,
+// BCMR_IPFS_CID, WIF, SEEDPHRASE), which keeps keys out of this file. `--dry-run` (or DRY_RUN=true)
+// stops before broadcasting.
 
-const tokenId = "";
+const tokenId = process.env.TOKEN_ID ?? "";
 // general config
-const network = "mainnet"; // mainnet or chipnet
+const network = (process.env.NETWORK ?? "mainnet") as "mainnet" | "chipnet"; // mainnet or chipnet
 const fetchJsonFromUrl = true; // fetch the BCMR from https or IPFS
 const keepReservedSupply = false; // keeps fungible tokens on AuthHead
 // bcmrURL or bcmrIpfsCID
 // note: when using 'fetchJsonFromUrl' this will be fetched and used as bcmrJsonString
-const bcmrURL = ""; // https link 
-const bcmrIpfsCID: string = "" // IPFS CID (baf...)
+const bcmrURL = process.env.BCMR_URL ?? ""; // https link
+const bcmrIpfsCID: string = process.env.BCMR_IPFS_CID ?? "" // IPFS CID (baf...)
 // wif or seedphase + derivationPathAddress
-const wif = "";
-const seedphase = "";
+const wif = process.env.WIF ?? "";
+const seedphase = process.env.SEEDPHRASE ?? "";
 const derivationPathAddress = "m/44'/145'/0'/0/0"; // last number is the address index from electron cash
 
 // start of the program code
+const dryRun = process.env.DRY_RUN == "true" || process.argv.includes("--dry-run");
+if(network != "mainnet" && network != "chipnet") throw new Error("network should be mainnet or chipnet");
 const ipfsGateway = "https://w3s.link/ipfs/"
 const blockexplorer = "https://explorer.electroncash.de/tx/"
-const authHeadTxId = await queryAuthHead(tokenId);
+const authHeadTxId = await queryAuthHead(tokenId, network);
 
 const walletClass = network == "mainnet" ? Wallet : TestNetWallet;
 if(!wif && !seedphase) throw new Error("provide either a wif or a seedphrase + derivationPathAddress");
@@ -55,10 +59,12 @@ if(bcmrURL && bcmrIpfsCID) throw new Error("provide either a https or an IPFS lo
 if(bcmrIpfsCID && !bcmrIpfsCID.startsWith("baf")) throw new Error("the IPFS CID shold start with baf...");
 if(authUtxo) {
   console.log(authUtxo)
-  updateMetadata(authUtxo, bcmrURL, bcmrIpfsCID);
+  await updateMetadata(authUtxo, bcmrURL, bcmrIpfsCID);
 } else {
   throw new Error("wallet does not hold the authority to update the metadata")
 }
+// the wallet's Electrum connection would otherwise keep the process running
+process.exit();
 
 // Function sending the onchain metadata update transaction
 async function updateMetadata(
@@ -71,7 +77,7 @@ async function updateMetadata(
     let fetchLocation = bcmrURL? bcmrURL : bcmrIpfsCID;
     if(bcmrIpfsCID) fetchLocation = ipfsGateway + fetchLocation;
     if(bcmrURL && !bcmrURL.startsWith("https://")) fetchLocation = "https://"+fetchLocation;
-    if(!bcmrURL.includes("/")) fetchLocation += "/.well-known/bitcoin-cash-metadata-registry.json";
+    if(bcmrURL && !bcmrURL.replace(/^https:\/\//, "").includes("/")) fetchLocation += "/.well-known/bitcoin-cash-metadata-registry.json";
     try {
       console.log("fetching the BCMR from "+fetchLocation)
       const response = await fetch(fetchLocation);
@@ -121,11 +127,17 @@ async function updateMetadata(
       });
       outputs.push(tokenChangeOutput)
     }
+    if(dryRun) {
+      console.log("DRY_RUN: not broadcasting, the transaction would send the authhead back to " + walletAddress);
+      return;
+    }
     const { txId } = await wallet.send(outputs, { ensureUtxos: [authUtxo] });
 
     const displayId = `${authHeadTxId.slice(0, 20)}...${authHeadTxId.slice(-10)}`;
-    console.log(`Published Auth update in tx ${displayId}, returned Auth to ${walletAddress} \n${blockexplorer + txId}`);
+    const txLink = network == "mainnet" ? blockexplorer + txId : txId;
+    console.log(`Published Auth update in tx ${displayId}, returned Auth to ${walletAddress} \n${txLink}`);
   } catch (error) {
     console.log(error);
+    process.exitCode = 1;
   }
 }

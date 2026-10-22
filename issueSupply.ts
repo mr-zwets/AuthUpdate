@@ -45,3 +45,5 @@ console.log(outputs)
 
 const { txId } = await wallet.send(outputs, { ensureUtxos: [authUtxo] });
 console.log(txId)
+// the wallet's Electrum connection would otherwise keep the process running
+process.exit();

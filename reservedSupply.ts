@@ -31,10 +31,12 @@ console.log(`The authHead is the first output of the transaction with id ${authH
 if(authUtxo) {
   console.log(authUtxo)
   console.log(`The tokenBalance on the authHead is ${authUtxo?.token?.amount}`)
-  addAllToReserves(authUtxo, tokenBalance);
+  await addAllToReserves(authUtxo, tokenBalance);
 } else {
   throw new Error("wallet does not hold the authority to update the authChain")
 }
+// the wallet's Electrum connection would otherwise keep the process running
+process.exit();
 
 // Function to add all tokens with configure tokenId on the single address wallet to the authHead
 async function addAllToReserves(
@@ -52,8 +54,9 @@ async function addAllToReserves(
     const { txId } = await wallet.send(outputs, { ensureUtxos: [authUtxo] });
 
     const displayId = `${authHeadTxId.slice(0, 20)}...${authHeadTxId.slice(-10)}`;
-    console.log(`Published Auth update in tx ${displayId}, returned Auth to ${walletAddress} \n$https://explorer.bitcoinunlimited.info/tx/${txId}`);
+    console.log(`Published Auth update in tx ${displayId}, returned Auth to ${walletAddress} \nhttps://explorer.bitcoinunlimited.info/tx/${txId}`);
   } catch (error) {
     console.log(error);
+    process.exitCode = 1;
   }
 }

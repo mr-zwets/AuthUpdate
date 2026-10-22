@@ -11,6 +11,7 @@ AuthUpdate is a TypeScript toolkit for managing Bitcoin Cash (BCH) on-chain BCMR
 ```bash
 pnpm install                # Install dependencies (uses pnpm, not npm)
 pnpm run authUpdate         # Publish BCMR metadata update on-chain
+pnpm run authUpdate:dryRun  # Same checks, without broadcasting
 pnpm run reservedSupply     # Add tokens to authchain reserved supply
 pnpm run issueSupply        # Issue fungible tokens from authchain
 pnpm run typecheck          # TypeScript type checking (tsc --noEmit)
@@ -22,7 +23,7 @@ Files are executed directly via `tsx` (no build step). There are no tests or lin
 
 Four TypeScript files, all at the repo root:
 
-- **`queryChainGraph.ts`** — Shared module exporting `queryAuthHead(tokenId)`. Queries the Chaingraph GraphQL endpoint (`cg3.cashflow.dev`) to find the current authchain head transaction for a given token ID.
+- **`queryChainGraph.ts`** — Shared module exporting `queryAuthHead(tokenId)`. Queries a Chaingraph GraphQL endpoint to find the current authchain head transaction for a given token ID: `CHAINGRAPH_URL`, or the public mainnet instance `gql.chaingraph.pat.mn`, which does not index chipnet.
 
 - **`authUpdate.ts`** — Main program. Imports wallet from WIF or seedphrase, fetches BCMR JSON from HTTPS/IPFS, constructs an `OP_RETURN <'BCMR'> <hash> <uri>` output, and sends the authhead back to the same address. Handles reserved supply preservation and token change outputs.
 
@@ -40,4 +41,4 @@ All three programs follow the same flow: query authhead → create wallet → lo
 
 ## Configuration
 
-Each program uses hardcoded variables at the top of the file (tokenId, seedphrase/WIF, derivation path, network, BCMR URL/CID). Configuration is edited directly in the source files before running. The project uses ES modules (`"type": "module"` in package.json).
+Each program uses hardcoded variables at the top of the file (tokenId, seedphrase/WIF, derivation path, network, BCMR URL/CID). `authUpdate.ts` also reads them from the environment (`TOKEN_ID`, `NETWORK`, `BCMR_URL`, `BCMR_IPFS_CID`, `WIF`, `SEEDPHRASE`), and `--dry-run` (or `DRY_RUN=true`) stops it before broadcasting. A chipnet run needs `CHAINGRAPH_URL`. The project uses ES modules (`"type": "module"` in package.json).
