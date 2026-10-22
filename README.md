@@ -35,7 +35,9 @@ For the `derivationPathAddress`: if your authHead is at address index 4 in your 
 
 Instead of editing the file, `authUpdate` also takes these from the environment, which keeps your keys out of the source: `TOKEN_ID`, `NETWORK` (`mainnet` or `chipnet`), `BCMR_URL` or `BCMR_IPFS_CID`, and `WIF` or `SEEDPHRASE`. Run `pnpm run authUpdate:dryRun` (or set `DRY_RUN=true`) to check the wallet, the authhead and the BCMR hash without broadcasting.
 
-The authhead is looked up on the public mainnet Chaingraph instance. For chipnet, set `CHAINGRAPH_URL` to a Chaingraph instance that indexes chipnet.
+The authhead is looked up on the public mainnet Chaingraph instance. For chipnet, set `CHAINGRAPH_URL` to a Chaingraph instance that indexes chipnet. When set, `CHAINGRAPH_URL` is used for every network, so unset it again before a mainnet run.
+
+Before publishing, `authUpdate` checks that the fetched BCMR is JSON with an identity for your token.
 
 Finally run the program from the command line with
 ```bash

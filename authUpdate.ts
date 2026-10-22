@@ -11,22 +11,25 @@ let bcmrJsonString: undefined | string
 // BCMR_IPFS_CID, WIF, SEEDPHRASE), which keeps keys out of this file. `--dry-run` (or DRY_RUN=true)
 // stops before broadcasting.
 
-const tokenId = process.env.TOKEN_ID ?? "";
+const tokenId = process.env.TOKEN_ID || "";
 // general config
-const network = (process.env.NETWORK ?? "mainnet") as "mainnet" | "chipnet"; // mainnet or chipnet
+const network = (process.env.NETWORK || "mainnet") as "mainnet" | "chipnet"; // mainnet or chipnet
 const fetchJsonFromUrl = true; // fetch the BCMR from https or IPFS
 const keepReservedSupply = false; // keeps fungible tokens on AuthHead
 // bcmrURL or bcmrIpfsCID
 // note: when using 'fetchJsonFromUrl' this will be fetched and used as bcmrJsonString
-const bcmrURL = process.env.BCMR_URL ?? ""; // https link
-const bcmrIpfsCID: string = process.env.BCMR_IPFS_CID ?? "" // IPFS CID (baf...)
+// a trailing slash would make the location a path instead of the domain's .well-known registry
+const bcmrURL = (process.env.BCMR_URL || "").replace(/\/+$/, ""); // https link
+const bcmrIpfsCID: string = process.env.BCMR_IPFS_CID || "" // IPFS CID (baf...)
 // wif or seedphase + derivationPathAddress
-const wif = process.env.WIF ?? "";
-const seedphase = process.env.SEEDPHRASE ?? "";
+const wif = process.env.WIF || "";
+const seedphase = process.env.SEEDPHRASE || "";
 const derivationPathAddress = "m/44'/145'/0'/0/0"; // last number is the address index from electron cash
 
 // start of the program code
-const dryRun = process.env.DRY_RUN == "true" || process.argv.includes("--dry-run");
+const dryRunEnv = (process.env.DRY_RUN || "").toLowerCase();
+if(dryRunEnv && !["true", "1", "false", "0"].includes(dryRunEnv)) throw new Error("DRY_RUN should be true or false");
+const dryRun = dryRunEnv == "true" || dryRunEnv == "1" || process.argv.includes("--dry-run");
 if(network != "mainnet" && network != "chipnet") throw new Error("network should be mainnet or chipnet");
 const ipfsGateway = "https://w3s.link/ipfs/"
 const blockexplorer = "https://explorer.electroncash.de/tx/"
@@ -81,12 +84,21 @@ async function updateMetadata(
     try {
       console.log("fetching the BCMR from "+fetchLocation)
       const response = await fetch(fetchLocation);
+      if(!response.ok) throw new Error(`status ${response.status}`);
       bcmrJsonString = await response.text();
     } catch (error) {
-      throw new Error("Error fetching the BCMR from "+fetchLocation);
+      throw new Error("Error fetching the BCMR from "+fetchLocation+": "+error);
     }
   }
   if(!bcmrJsonString) throw new Error("No bcmrJsonString available");
+  // refuse to commit to a file that is not a registry describing this token, such as an error page
+  let bcmrJson;
+  try {
+    bcmrJson = JSON.parse(bcmrJsonString);
+  } catch (error) {
+    throw new Error("The BCMR is not valid JSON");
+  }
+  if(!bcmrJson?.identities?.[tokenId]) throw new Error(`The BCMR has no identity for ${tokenId}`);
 
   try {
     // Construct opreturn output

@@ -23,7 +23,7 @@ Files are executed directly via `tsx` (no build step). There are no tests or lin
 
 Four TypeScript files, all at the repo root:
 
-- **`queryChainGraph.ts`** — Shared module exporting `queryAuthHead(tokenId)`. Queries a Chaingraph GraphQL endpoint to find the current authchain head transaction for a given token ID: `CHAINGRAPH_URL`, or the public mainnet instance `gql.chaingraph.pat.mn`, which does not index chipnet.
+- **`queryChainGraph.ts`** — Shared module exporting `queryAuthHead(tokenId, network = "mainnet")`. Queries a Chaingraph GraphQL endpoint to find the current authchain head transaction for a given token ID: `CHAINGRAPH_URL`, or the public mainnet instance `gql.chaingraph.pat.mn`, which does not index chipnet.
 
 - **`authUpdate.ts`** — Main program. Imports wallet from WIF or seedphrase, fetches BCMR JSON from HTTPS/IPFS, constructs an `OP_RETURN <'BCMR'> <hash> <uri>` output, and sends the authhead back to the same address. Handles reserved supply preservation and token change outputs.
 
